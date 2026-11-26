@@ -8,6 +8,7 @@ import pl.shkumat.airquality.dto.MeasurementDto;
 import pl.shkumat.airquality.dto.SensorDto;
 import pl.shkumat.airquality.model.Anomaly;
 import pl.shkumat.airquality.model.Measurement;
+import pl.shkumat.airquality.model.Pollutant;
 import pl.shkumat.airquality.model.Sensor;
 import pl.shkumat.airquality.repository.AnomalyRepository;
 import pl.shkumat.airquality.repository.MeasurementRepository;
@@ -36,16 +37,23 @@ public class SensorService {
         for (Measurement m : measurementRepository.findLatestPerSensorSince(since)) {
             latest.put(m.getSensorId(), m);
         }
-        Map<Long, Anomaly> anomalies = new HashMap<>();
+        // only anomalies of the latest measurement are shown, older ones stay in the table as history
+        Map<Long, Anomaly> pm25Anomalies = new HashMap<>();
+        Map<Long, Anomaly> pm10Anomalies = new HashMap<>();
         for (Anomaly anomaly : anomalyRepository.findByDetectedAtGreaterThanEqual(since)) {
             Measurement current = latest.get(anomaly.getSensorId());
             if (current != null && current.getMeasuredAt().equals(anomaly.getDetectedAt())) {
-                anomalies.put(anomaly.getSensorId(), anomaly);
+                if (anomaly.getPollutant() == Pollutant.PM25) {
+                    pm25Anomalies.put(anomaly.getSensorId(), anomaly);
+                } else {
+                    pm10Anomalies.put(anomaly.getSensorId(), anomaly);
+                }
             }
         }
 
         return sensorRepository.findAll().stream()
-                .map(sensor -> toDto(sensor, latest.get(sensor.getId()), anomalies.get(sensor.getId())))
+                .map(sensor -> toDto(sensor, latest.get(sensor.getId()),
+                        pm25Anomalies.get(sensor.getId()), pm10Anomalies.get(sensor.getId())))
                 .toList();
     }
 
@@ -60,9 +68,7 @@ public class SensorService {
                 .toList();
     }
 
-    private SensorDto toDto(Sensor sensor, Measurement latest, Anomaly anomaly) {
-        boolean currentAnomaly = anomaly != null && latest != null
-                && anomaly.getDetectedAt().equals(latest.getMeasuredAt());
+    private SensorDto toDto(Sensor sensor, Measurement latest, Anomaly pm25Anomaly, Anomaly pm10Anomaly) {
         return new SensorDto(
                 sensor.getId(),
                 sensor.getSource(),
@@ -75,8 +81,9 @@ public class SensorService {
                 latest != null ? latest.getPm25() : null,
                 latest != null ? latest.getPm10() : null,
                 latest == null || latest.isValid(),
-                currentAnomaly,
-                currentAnomaly ? anomaly.getZScore() : null
+                pm25Anomaly != null || pm10Anomaly != null,
+                pm25Anomaly != null ? pm25Anomaly.getZScore() : null,
+                pm10Anomaly != null ? pm10Anomaly.getZScore() : null
         );
     }
 }

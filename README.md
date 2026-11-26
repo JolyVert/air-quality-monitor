@@ -73,6 +73,13 @@ cd scripts
 
 Other scripts: `check_gios.py`, `check_airly.py`, `check_looko2.py`. Raw responses are saved to `scripts/data/`.
 
+Detection evaluation on synthetic anomalies (reads the collected history, writes nothing to the database, needs `docker compose up -d db`):
+
+```
+cd backend
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=evaluation" "-Dspring-boot.run.arguments=--app.evaluation.output=../docs/ocena-detekcji.csv"
+```
+
 ## Documentation
 
 - [Specification](docs/specyfikacja.md): requirements, architecture, algorithm, work plan.
@@ -80,6 +87,6 @@ Other scripts: `check_gios.py`, `check_airly.py`, `check_looko2.py`. Raw respons
 
 ## Status
 
-Working: data fetching from all four sources, validation of readings, storage in TimescaleDB, map with sensors and 24-hour charts, local anomaly detection (PM2.5 Z-score vs neighbours).
+Working: data fetching from all four sources, validation of readings, storage in TimescaleDB, map with sensors and 24-hour charts, local anomaly detection for PM2.5 and PM10 (Z-score vs neighbours), evaluation on synthetic anomalies (precision, recall).
 
-Next: add PM10 detection, evaluate detection on synthetic anomalies (precision, recall).
+Open: whether to change the detection thresholds based on the evaluation.

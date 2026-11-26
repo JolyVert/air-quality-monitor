@@ -17,6 +17,9 @@ public interface MeasurementRepository extends JpaRepository<Measurement, Measur
 
     List<Measurement> findByMeasuredAtGreaterThanEqual(Instant from);
 
+    // the whole history, used only by the offline evaluation
+    List<Measurement> findAllByOrderByMeasuredAt();
+
     // the last few measurements before the given time, newest first (used by validation)
     List<Measurement> findBySensorIdAndMeasuredAtBeforeOrderByMeasuredAtDesc(Long sensorId, Instant before, Limit limit);
 

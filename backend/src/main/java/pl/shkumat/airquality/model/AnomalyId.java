@@ -14,4 +14,5 @@ public class AnomalyId implements Serializable {
 
     private Long sensorId;
     private Instant detectedAt;
+    private Pollutant pollutant;
 }

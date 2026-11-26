@@ -112,7 +112,7 @@ Schemat tworzą migracje Flyway (`backend/src/main/resources/db/migration`). Cza
 
 - **`sensor`**: czujnik z dowolnego źródła. Pola: `source` (`GIOS`, `SENSOR_COMMUNITY`, `AIRLY`, `LOOKO2`), `external_id` (id w API źródła), `name`, `latitude`, `longitude`, `sensor_type`, `indoor`, `last_seen_at`. Para `source` + `external_id` jest unikalna.
 - **`measurement`**: hypertable TimescaleDB po `measured_at`. Pola: `sensor_id`, `measured_at`, `pm25`, `pm10` (mogą być puste), `averaging_minutes`, `valid`, `invalid_reason`, `fetched_at`. Klucz główny (`sensor_id`, `measured_at`), więc ponowne pobranie tego samego pomiaru nie tworzy duplikatu.
-- **`anomaly`**: wykryta anomalia lokalna. Pola: `sensor_id`, `detected_at` (czas pomiaru), `pm25`, `z_score`, `background_pm25`. Klucz (`sensor_id`, `detected_at`).
+- **`anomaly`**: wykryta anomalia lokalna. Pola: `sensor_id`, `detected_at` (czas pomiaru), `pollutant` (`PM25` albo `PM10`), `concentration`, `z_score`, `background`. Klucz (`sensor_id`, `detected_at`, `pollutant`), więc jeden pomiar może mieć anomalię PM2,5 i PM10 naraz.
 
 Mapowanie źródeł:
 
@@ -135,7 +135,7 @@ Walidacja działa przy zapisie: odczyty z jednej partii są sortowane po czasie 
 - `GET /api/sensors`: wszystkie czujniki z ostatnim pomiarem (z ostatnich 24 h; starszy pomiar = brak aktualnych danych).
 - `GET /api/sensors/{id}/measurements?hours=24`: historia pomiarów czujnika (maks. 7 dni).
 
-Frontend (React + Vite, `frontend/`): mapa Wrocławia z czujnikami kolorowanymi według PM2,5 w skali indeksu GIOŚ (0–13, 13–35, 35–55, 55–75, 75–110, > 110 µg/m³), filtr źródeł, legenda, panel czujnika z wykresem PM2,5 i PM10 z ostatnich 24 h. Czujniki wewnętrzne nie są pokazywane. Dane odświeżane co 5 minut. API zwraca pola `valid`, `anomaly` i `zScore`; czujnik z błędnym ostatnim odczytem jest szary na mapie, a błędne punkty na wykresie są pomijane (przerwa w linii). Anomalia lokalna ma czerwoną obwódkę na mapie.
+Frontend (React + Vite, `frontend/`): mapa Wrocławia z czujnikami kolorowanymi według PM2,5 w skali indeksu GIOŚ (0–13, 13–35, 35–55, 55–75, 75–110, > 110 µg/m³), filtr źródeł, legenda, panel czujnika z wykresem PM2,5 i PM10 z ostatnich 24 h. Czujniki wewnętrzne nie są pokazywane. Dane odświeżane co 5 minut. API zwraca pola `valid`, `anomaly` (PM2,5 lub PM10) oraz `zScorePm25` i `zScorePm10` (tylko dla zanieczyszczenia z anomalią); czujnik z błędnym ostatnim odczytem jest szary na mapie, a błędne punkty na wykresie są pomijane (przerwa w linii). Anomalia lokalna ma czerwoną obwódkę na mapie, a w panelu czujnika osobną etykietę dla PM2,5 i PM10.
 
 ## 7. Algorytm detekcji lokalnych anomalii
 
@@ -147,7 +147,7 @@ Idea: dla każdego czujnika sprawdzamy, czy pokazuje teraz coś nietypowego w po
 4. **Porównanie z otoczeniem.** Tło = mediana PM2,5 sąsiadów w promieniu (domyślnie 3 km, min. 3 czujniki; jeśli za mało, ten sam krąg 10 km co obszar testowy). Wysoki Z-score **i** wartość wyraźnie wyższa od tła → **anomalia lokalna**. Wzrost wszędzie → ogólny wzrost w mieście (smog), nie anomalia lokalna.
 5. **Wynik.** Anomalia lokalna jest zapisywana w tabeli `anomaly` i oznaczana na mapie (czerwona obwódka).
 
-Na razie wykrywamy anomalie PM2,5 (to samo, co koloruje mapę). PM10 tym samym algorytmem jest w zakresie pracy, do zaimplementowania.
+Detekcja działa osobno dla PM2,5 i PM10, tym samym algorytmem i z tymi samymi parametrami. Dla PM10 tło to mediana PM10 sąsiadów. GIOŚ nie bierze udziału w detekcji PM10, bo nie ma bieżącego stanowiska PM10.
 
 Parametry startowe w `application.properties` (do zmiany bez ruszania kodu): okno 12 h, min. 6 próbek, próg Z-score 2, promień sąsiadów 3 km, min. 3 sąsiadów, czujnik ≥ 2,5× mediana tła. Detekcja co 5 min, tylko odczyty `valid = true`, czujniki wewnętrzne pomijane.
 
@@ -162,17 +162,41 @@ Dlaczego nie wystarczy próg bezwzględny (np. norma 50 µg/m³ dla PM10):
 
 Próg mówi o zagrożeniu dla zdrowia, moduł detekcji o tym, gdzie i kiedy dzieje się coś nietypowego. Czujnik stale pokazujący zero nie zostanie wykryty żadną z tych metod; to zadanie walidacji.
 
-Ocena później, na zebranych danych: anomalie syntetyczne wstrzyknięte w szeregi, metryki precision i recall. Znane rzeczywiste incydenty i porównanie z prostszymi metodami są poza zakresem pracy.
+Znane rzeczywiste incydenty i porównanie z prostszymi metodami są poza zakresem pracy.
+
+### Ocena na anomaliach syntetycznych
+
+Osobne uruchomienie backendu z profilem `evaluation` (`EvaluationRunner`, `DetectionEvaluation`). Czyta całą zebraną historię, niczego nie zapisuje w bazie, wynik zapisuje do `docs/ocena-detekcji.csv`. Używa tego samego `AnomalyDetector` i tego samego liczenia tła co detekcja na żywo.
+
+- Momenty co godzinę. W danym momencie sprawdzane są tylko czujniki z nowym odczytem od poprzedniego momentu, więc jeden odczyt liczy się raz, także w czasie przerw w działaniu aplikacji. Czujnik musi mieć dość własnej historii i sąsiadów.
+- **Anomalia lokalna:** w każdym momencie jeden losowy czujnik (stałe ziarno) dostaje +Δ µg/m³ do bieżącej wartości, historia zostaje bez zmian. Wykrycie go to TP, brak to FN, każdy inny oznaczony czujnik to FP.
+- **Wzrost w całym mieście:** wszystkie czujniki dostają to samo +Δ. Każde oznaczenie to fałszywy alarm. Δ = 0 to dane bez zmian.
+- Δ ∈ {10, 25, 50, 100} µg/m³, siatka progów z ≥ 1, 2, 3 i mnożnika tła 1,5, 2, 2,5, 3, osobno dla PM2,5 i PM10.
+
+FP liczone są także wtedy, gdy na niezmienionym czujniku była prawdziwa anomalia, więc precision jest oszacowaniem od dołu.
+
+Wynik z 26.11.2026: 70 353 pomiary, 75 czujników zewnętrznych, dane z 3–26.11 z przerwami; 229 godzin z nowymi odczytami PM2,5. Przy obecnych parametrach (z ≥ 2, 2,5× tła):
+
+| Δ [µg/m³] | PM2,5 precision | PM2,5 recall | PM10 precision | PM10 recall |
+|---|---|---|---|---|
+| 10 | 0,47 | 0,26 | 0,43 | 0,19 |
+| 25 | 0,64 | 0,53 | 0,57 | 0,34 |
+| 50 | 0,75 | 0,86 | 0,71 | 0,63 |
+| 100 | 0,77 | 1,00 | 0,79 | 0,94 |
+
+Na danych bez zmian: PM2,5 70 oznaczeń na 6265 sprawdzeń (1,1%), PM10 62 na 6109 (1,0%). Wzrost w całym mieście o 25 µg/m³ i więcej daje najwyżej 4 alarmy PM2,5 i 11 alarmów PM10 na ok. 6 tys. sprawdzeń. Wzrost o 10 µg/m³ daje ich trochę więcej niż dane bez zmian (PM2,5 78 zamiast 70): umiarkowany wzrost wszędzie podnosi z-score czujnikom, które już były wyraźnie powyżej sąsiadów.
+
+PM10 słabiej wykrywa małe skoki, bo te same Δ są względem wyższego poziomu PM10 mniejsze. Przy z ≥ 3 i 2,5× tła PM2,5 ma mniej oznaczeń na danych bez zmian (28 zamiast 70) i precision 0,88 przy recall 0,84 dla Δ = 50. Pełna siatka jest w pliku CSV.
 
 ## 8. Plan realizacji
 
-| Etap | Status (30.10.2026) |
+| Etap | Status (26.11.2026) |
 |---|---|
-| Analiza i projekt | w trakcie |
-| Pobieranie danych i baza danych | w trakcie |
-| Moduł detekcji anomalii | w trakcie (szkielet z parametrami do strojenia) |
-| Frontend (mapa, dashboard) | w trakcie (podstawowa mapa i wykresy działają) |
-| Testy i walidacja | zaplanowane |
+| Analiza i projekt | gotowe |
+| Pobieranie danych i baza danych | gotowe |
+| Moduł detekcji anomalii | gotowe (PM2,5 i PM10), parametry startowe |
+| Frontend (mapa, dashboard) | gotowe |
+| Testy i walidacja | gotowe (41 testów JUnit, ocena na anomaliach syntetycznych) |
 | Praca pisemna | zaplanowane |
 
 Strategia: najpierw działający szkielet od źródeł do mapy, potem udoskonalanie algorytmu. Terminy do ustalenia z promotorem.
@@ -188,8 +212,7 @@ Strategia: najpierw działający szkielet od źródeł do mapy, potem udoskonala
 
 ## 10. Otwarte kwestie
 
-- Ocena detekcji na anomaliach syntetycznych (precision, recall): do wykonania. Czy na jej podstawie stroić okno, próg Z-score i mnożnik tła, nie ustalono. Tło jest medianą sąsiadów (nie stacją GIOŚ), bo GIOŚ ma jedno stanowisko PM na bieżąco.
-- Detekcja PM10 tym samym algorytmem: do zaimplementowania.
+- Czy na podstawie oceny (sekcja 7) zmienić okno, próg Z-score i mnożnik tła, nie ustalono. Tło jest medianą sąsiadów (nie stacją GIOŚ), bo GIOŚ ma jedno stanowisko PM na bieżąco.
 - LookO2: przyjęty jako czwarte źródło, promotor nie był o to pytany. Czekamy na własny token; okres uśredniania odczytów nieznany (zapytać LookO2).
 - Airly: 100 zapytań dziennie przy 16 instalacjach, jak często pobierać dane.
 - GIOŚ: obecnie tylko 1 stanowisko PM z bieżącymi danymi (PM2,5 na Korzeniowskiego), więc „tło = najbliższa stacja GIOŚ” oznacza w praktyce jedną stację dla całego miasta.

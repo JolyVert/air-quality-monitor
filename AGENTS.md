@@ -25,12 +25,12 @@ W skrócie: aplikacja webowa, która pobiera pomiary PM2,5 i PM10 z czterech źr
 - Baza: PostgreSQL + TimescaleDB (szeregi czasowe), schemat przez migracje Flyway.
 - Frontend: React + Vite (JavaScript, bez TypeScriptu) + Leaflet.js (`react-leaflet`, mapa) + Chart.js (`react-chartjs-2`, wykresy). Interfejs po polsku. W trybie deweloperskim Vite przekierowuje `/api` na backend (port 8080), bez CORS.
 - Uruchamianie: Docker (docker compose). Python do skryptów testowych i walidacji danych.
-- Detekcja anomalii: Z-score PM2,5 w oknie vs własna historia, potem porównanie z medianą sąsiadów. Anomalia lokalna = wysoki Z-score **i** wartość wyraźnie wyższa od tła. Parametry w `application.properties` (`app.detection.*`), dobierane eksperymentalnie.
+- Detekcja anomalii (osobno PM2,5 i PM10, te same parametry): Z-score w oknie vs własna historia, potem porównanie z medianą sąsiadów. Anomalia lokalna = wysoki Z-score **i** wartość wyraźnie wyższa od tła. Parametry w `application.properties` (`app.detection.*`), dobierane eksperymentalnie.
 
 ## Jeszcze nie ustalone
 
 - Docelowe wartości okna, progu Z-score i mnożnika tła (są wartości startowe).
-- Czy stroić parametry na podstawie oceny. Ustalone 20.11.2026: ocena na anomaliach syntetycznych (precision, recall) i detekcja PM10 są w zakresie, ale jeszcze niezrobione.
+- Czy stroić parametry na podstawie oceny. Detekcja PM10 i ocena na anomaliach syntetycznych (profil `evaluation`, wynik w `docs/ocena-detekcji.csv`) są zrobione od 26.11.2026.
 - Pełna lista w `docs/specyfikacja.md`, sekcja „Otwarte kwestie”.
 
 ## Środowisko (Windows 10)
