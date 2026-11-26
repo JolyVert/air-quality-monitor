@@ -89,4 +89,4 @@ cd backend
 
 Working: data fetching from all four sources, validation of readings, storage in TimescaleDB, map with sensors and 24-hour charts, local anomaly detection for PM2.5 and PM10 (Z-score vs neighbours), evaluation on synthetic anomalies (precision, recall).
 
-Open: whether to change the detection thresholds based on the evaluation.
+Detection thresholds (Z-score ≥ 3, at least 2x the neighbour median) were chosen with that evaluation.

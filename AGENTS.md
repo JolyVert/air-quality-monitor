@@ -29,8 +29,7 @@ W skrócie: aplikacja webowa, która pobiera pomiary PM2,5 i PM10 z czterech źr
 
 ## Jeszcze nie ustalone
 
-- Docelowe wartości okna, progu Z-score i mnożnika tła (są wartości startowe).
-- Czy stroić parametry na podstawie oceny. Detekcja PM10 i ocena na anomaliach syntetycznych (profil `evaluation`, wynik w `docs/ocena-detekcji.csv`) są zrobione od 26.11.2026.
+- Długość okna detekcji (12 h) nie była badana. Próg z ≥ 3 i mnożnik tła 2× wybrane 26.11.2026 na podstawie oceny na anomaliach syntetycznych (profil `evaluation`, wynik w `docs/ocena-detekcji.csv`).
 - Pełna lista w `docs/specyfikacja.md`, sekcja „Otwarte kwestie”.
 
 ## Środowisko (Windows 10)
