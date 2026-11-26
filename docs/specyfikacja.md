@@ -1,6 +1,6 @@
 # Specyfikacja systemu
 
-Stan na 30.10.2026, zgodny z prezentacją na seminarium dyplomowe (wersja v7, 17 slajdów). Zmiana po prezentacji (07.11.2026): PurpleAir zastąpiony przez LookO2, bo we Wrocławiu PurpleAir ma tylko 1 czujnik wewnętrzny.
+Stan na 30.10.2026, zgodny z prezentacją na seminarium dyplomowe (wersja v7, 17 slajdów). Zmiana po prezentacji (07.11.2026): PurpleAir zastąpiony przez LookO2, bo we Wrocławiu PurpleAir ma tylko 1 czujnik wewnętrzny. Zakres pracy ustalony 20.11.2026 (sekcja 2), wymagania FR5 i FR6 zawężone do tego, co działa.
 
 ## 1. Problem
 
@@ -20,14 +20,17 @@ Problemy tanich czujników (głównie SDS011), które system musi uwzględnić:
 
 **Cel główny:** aplikacja webowa agregująca dane o jakości powietrza z wielu źródeł, z jednym formatem danych, prezentacją na mapie i wykresach oraz modułem detekcji lokalnych anomalii PM2,5 i PM10.
 
-**Zakres pracy:**
+**Zakres pracy (ustalony 20.11.2026):**
 
 1. Agregacja danych z czterech źródeł.
 2. Normalizacja i zapis: wspólny model danych, walidacja odczytów, szeregi czasowe.
-3. Wizualizacja: mapa, wykresy historyczne, porównanie źródeł.
-4. Detekcja anomalii: koncepcja, implementacja i testy.
+3. Wizualizacja: mapa, filtr źródeł, wykres historii czujnika z 24 h.
+4. Detekcja anomalii PM2,5 i PM10: koncepcja, implementacja i ocena na anomaliach syntetycznych (precision, recall).
+5. Krótkie porównanie źródeł w tych samych godzinach jako ilustracja problemu jakości danych, bez osobnej analizy.
 
 Obszar testowy: Wrocław.
+
+„Rozproszony” w tytule oznacza rozproszone źródła danych i sieć czujników: wiele niezależnych API i urządzeń, które system integruje. Sam system to osobne komponenty w kontenerach Docker (baza, backend, frontend), nie zbiór mikrousług.
 
 ## 3. Źródła danych
 
@@ -66,8 +69,8 @@ Nowe źródło dodaje się przez adapter, bez zmian w reszcie systemu.
 **Prezentacja**
 
 - FR4: mapa czujników kolorowana według jakości powietrza.
-- FR5: wykresy historyczne, porównanie czujników i źródeł.
-- FR6: filtrowanie po źródle i czasie.
+- FR5: wykres historii pomiarów wybranego czujnika (ostatnie 24 h).
+- FR6: filtrowanie czujników na mapie po źródle.
 
 **Analiza**
 
@@ -75,12 +78,12 @@ Nowe źródło dodaje się przez adapter, bez zmian w reszcie systemu.
 - FR8: rozróżnienie anomalii lokalnej od wzrostu w całym mieście.
 - FR9: oznaczanie wykrytych anomalii na mapie.
 
-**Poza zakresem (pomysły na później, usunięte z prezentacji):** powiadomienia o anomaliach, eksport danych do CSV.
+**Poza zakresem (pomysły na później, usunięte z prezentacji):** powiadomienia o anomaliach, eksport danych do CSV. Od 20.11.2026 także: porównanie kilku czujników lub źródeł na jednym wykresie i wybór zakresu czasu w interfejsie.
 
 ## 5. Wymagania niefunkcjonalne
 
 - **Niezawodność i jakość danych:** ponowienia z opóźnieniem, obsługa limitów API i braków danych; walidacja i odrzucanie błędnych odczytów.
-- **Wydajność i rozszerzalność:** szybka mapa i zapytania do bazy (cele liczbowe do ustalenia); nowe źródło danych przez adapter.
+- **Wydajność i rozszerzalność:** szybka mapa i zapytania do bazy, opisywane jakościowo, bez celów liczbowych i pomiarów; nowe źródło danych przez adapter.
 - **Testowanie:** testy jednostkowe i skrypty testowe w Pythonie.
 - **Bezpieczeństwo i użyteczność:** brak kluczy w kodzie, logowanie zdarzeń; czytelny interfejs, działanie na telefonie.
 
@@ -144,9 +147,9 @@ Idea: dla każdego czujnika sprawdzamy, czy pokazuje teraz coś nietypowego w po
 4. **Porównanie z otoczeniem.** Tło = mediana PM2,5 sąsiadów w promieniu (domyślnie 3 km, min. 3 czujniki; jeśli za mało, ten sam krąg 10 km co obszar testowy). Wysoki Z-score **i** wartość wyraźnie wyższa od tła → **anomalia lokalna**. Wzrost wszędzie → ogólny wzrost w mieście (smog), nie anomalia lokalna.
 5. **Wynik.** Anomalia lokalna jest zapisywana w tabeli `anomaly` i oznaczana na mapie (czerwona obwódka).
 
-Na razie wykrywamy anomalie PM2,5 (to samo, co koloruje mapę). PM10 tym samym algorytmem, do dodania przy strojeniu.
+Na razie wykrywamy anomalie PM2,5 (to samo, co koloruje mapę). PM10 tym samym algorytmem jest w zakresie pracy, do zaimplementowania.
 
-Parametry startowe w `application.properties` (do zmiany bez ruszania kodu): okno 12 h, min. 6 próbek, próg Z-score 3, promień sąsiadów 3 km, min. 3 sąsiadów, czujnik ≥ 1,5× mediana tła. Detekcja co 5 min, tylko odczyty `valid = true`, czujniki wewnętrzne pomijane.
+Parametry startowe w `application.properties` (do zmiany bez ruszania kodu): okno 12 h, min. 6 próbek, próg Z-score 2, promień sąsiadów 3 km, min. 3 sąsiadów, czujnik ≥ 2,5× mediana tła. Detekcja co 5 min, tylko odczyty `valid = true`, czujniki wewnętrzne pomijane.
 
 Dlaczego nie wystarczy próg bezwzględny (np. norma 50 µg/m³ dla PM10):
 
@@ -159,7 +162,7 @@ Dlaczego nie wystarczy próg bezwzględny (np. norma 50 µg/m³ dla PM10):
 
 Próg mówi o zagrożeniu dla zdrowia, moduł detekcji o tym, gdzie i kiedy dzieje się coś nietypowego. Czujnik stale pokazujący zero nie zostanie wykryty żadną z tych metod; to zadanie walidacji.
 
-Ocena później, na zebranych danych: anomalie syntetyczne wstrzyknięte w szeregi oraz znane incydenty. Wtedy stroimy okno, próg Z-score i mnożnik tła.
+Ocena później, na zebranych danych: anomalie syntetyczne wstrzyknięte w szeregi, metryki precision i recall. Znane rzeczywiste incydenty i porównanie z prostszymi metodami są poza zakresem pracy.
 
 ## 8. Plan realizacji
 
@@ -180,15 +183,14 @@ Strategia: najpierw działający szkielet od źródeł do mapy, potem udoskonala
 |---|---|
 | Jakość danych z tanich czujników | walidacja odczytów, porównanie z sąsiadami i stacjami GIOŚ |
 | Limity API | ponowienia z opóźnieniem, cache |
-| Trudna weryfikacja detekcji (brak opisanych danych) | anomalie syntetyczne, znane incydenty |
+| Trudna weryfikacja detekcji (brak opisanych danych) | anomalie syntetyczne |
 | Napięty harmonogram | najpierw działający szkielet systemu |
 
 ## 10. Otwarte kwestie
 
-- Strojenie detekcji na zebranych danych: okno, próg Z-score, mnożnik tła, metryki (np. precision/recall na anomaliach syntetycznych). Tło jest medianą sąsiadów (nie stacją GIOŚ), bo GIOŚ ma jedno stanowisko PM na bieżąco.
-- Czy dodać detekcję PM10 tym samym algorytmem.
-- Cele liczbowe wydajności (czas ładowania mapy, czas zapytań).
-- LookO2 zamiast PurpleAir: zmiana względem prezentacji, do potwierdzenia z promotorem. Czekamy na własny token; okres uśredniania odczytów nieznany (zapytać LookO2).
+- Ocena detekcji na anomaliach syntetycznych (precision, recall): do wykonania. Czy na jej podstawie stroić okno, próg Z-score i mnożnik tła, nie ustalono. Tło jest medianą sąsiadów (nie stacją GIOŚ), bo GIOŚ ma jedno stanowisko PM na bieżąco.
+- Detekcja PM10 tym samym algorytmem: do zaimplementowania.
+- LookO2: przyjęty jako czwarte źródło, promotor nie był o to pytany. Czekamy na własny token; okres uśredniania odczytów nieznany (zapytać LookO2).
 - Airly: 100 zapytań dziennie przy 16 instalacjach, jak często pobierać dane.
 - GIOŚ: obecnie tylko 1 stanowisko PM z bieżącymi danymi (PM2,5 na Korzeniowskiego), więc „tło = najbliższa stacja GIOŚ” oznacza w praktyce jedną stację dla całego miasta.
-- Zakres pracy do uzgodnienia z promotorem.
+- Zakres pracy ustalony 20.11.2026 przez autora (sekcja 2), bez uwag promotora.

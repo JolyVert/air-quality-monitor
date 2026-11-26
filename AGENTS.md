@@ -4,7 +4,7 @@ Kontekst dla agentów AI pracujących w tym repozytorium.
 
 ## O projekcie
 
-Praca inżynierska Antona Shkumata (promotor: dr Michał Piórek, Wydział Informatyki i Telekomunikacji, specjalność „Inteligentne systemy przemysłu 4.0”, semestr zimowy 2026/27).
+Praca inżynierska Antona Shkumata (promotor: dr inż. Michał Piórek, Wydział Informatyki i Telekomunikacji, kierunek Informatyczne Systemy Automatyki (ISA), specjalność „Inteligentne systemy przemysłu 4.0” (IPS), semestr zimowy 2026/27, rok na stronie tytułowej: 2026). Praca w LaTeX-u (szablon WIT) w katalogu `thesis/`.
 
 Temat: **Rozproszony system monitorowania i detekcji lokalnych anomalii jakości powietrza na podstawie danych z sieci czujników z wykorzystaniem zewnętrznych interfejsów API.**
 
@@ -30,7 +30,7 @@ W skrócie: aplikacja webowa, która pobiera pomiary PM2,5 i PM10 z czterech źr
 ## Jeszcze nie ustalone
 
 - Docelowe wartości okna, progu Z-score i mnożnika tła (są wartości startowe).
-- Metryki oceny detekcji i detekcja PM10.
+- Czy stroić parametry na podstawie oceny. Ustalone 20.11.2026: ocena na anomaliach syntetycznych (precision, recall) i detekcja PM10 są w zakresie, ale jeszcze niezrobione.
 - Pełna lista w `docs/specyfikacja.md`, sekcja „Otwarte kwestie”.
 
 ## Środowisko (Windows 10)

@@ -2,7 +2,7 @@
 
 A distributed system for monitoring and detecting local air quality anomalies based on sensor network data from external APIs.
 
-Engineering thesis · Anton Shkumat · supervisor: dr Michał Piórek
+Engineering thesis · Anton Shkumat · supervisor: dr inż. Michał Piórek
 
 ## What the system does
 
@@ -82,4 +82,4 @@ Other scripts: `check_gios.py`, `check_airly.py`, `check_looko2.py`. Raw respons
 
 Working: data fetching from all four sources, validation of readings, storage in TimescaleDB, map with sensors and 24-hour charts, local anomaly detection (PM2.5 Z-score vs neighbours).
 
-Next: tune detection parameters on collected data, optionally add PM10 detection.
+Next: add PM10 detection, evaluate detection on synthetic anomalies (precision, recall).

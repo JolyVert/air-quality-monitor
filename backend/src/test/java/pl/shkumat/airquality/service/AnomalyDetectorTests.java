@@ -34,6 +34,16 @@ class AnomalyDetectorTests {
     }
 
     @Test
+    void persistentlyHighWithoutZScoreIsNotLocal() {
+        // the sensor has been around 70 for hours, so Z-score is low even if neighbours are at 18
+        AnomalyDetector.Result result = detector.detect(72, around(70, 6), 18.0);
+
+        assertThat(result).isNotNull();
+        assertThat(result.local()).isFalse();
+        assertThat(result.zScore()).isLessThan(3);
+    }
+
+    @Test
     void smallChangeIsNotAnAnomaly() {
         AnomalyDetector.Result result = detector.detect(22, around(20, 6), 19.0);
 

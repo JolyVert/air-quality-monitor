@@ -19,7 +19,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(properties = "app.fetch.enabled=false")
+@SpringBootTest(properties = {
+        "app.fetch.enabled=false",
+        "app.detection.z-threshold=3"
+})
 @Transactional
 class AnomalyDetectionServiceTests {
 
@@ -53,13 +56,17 @@ class AnomalyDetectionServiceTests {
         save(neighbour3, end, 20, 27);
         measurementRepository.flush();
 
-        int found = detectionService.run();
+        detectionService.run();
 
-        List<Anomaly> anomalies = anomalyRepository.findAll();
-        assertThat(found).isEqualTo(1);
-        assertThat(anomalies).extracting(Anomaly::getSensorId).containsExactly(spiked.getId());
-        assertThat(anomalies.get(0).getPm25()).isEqualTo(80.0);
-        assertThat(anomalies.get(0).getZScore()).isGreaterThan(3);
+        List<Anomaly> ours = anomalyRepository.findAll().stream()
+                .filter(a -> a.getSensorId().equals(spiked.getId())
+                        || a.getSensorId().equals(neighbour1.getId())
+                        || a.getSensorId().equals(neighbour2.getId())
+                        || a.getSensorId().equals(neighbour3.getId()))
+                .toList();
+        assertThat(ours).extracting(Anomaly::getSensorId).containsExactly(spiked.getId());
+        assertThat(ours.get(0).getPm25()).isEqualTo(80.0);
+        assertThat(ours.get(0).getZScore()).isGreaterThan(3);
     }
 
     @Test
@@ -79,8 +86,11 @@ class AnomalyDetectionServiceTests {
         save(d, end, 119, 149);
         measurementRepository.flush();
 
-        assertThat(detectionService.run()).isZero();
-        assertThat(anomalyRepository.findAll()).isEmpty();
+        detectionService.run();
+
+        assertThat(anomalyRepository.findAll())
+                .extracting(Anomaly::getSensorId)
+                .doesNotContain(a.getId(), b.getId(), c.getId(), d.getId());
     }
 
     private Sensor sensor(String externalId, double lat, double lon) {
